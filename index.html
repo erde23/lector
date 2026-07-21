@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LECTOR — Rapid Reading Aperture</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#12190F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LECTOR">
+<link rel="icon" href="./icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12190F;
+    --bg-deep: #0B0F09;
+    --panel: #1B241A;
+    --panel-hair: #2B362A;
+    --paper: #F1ECDC;
+    --paper-dim: #A9AC9C;
+    --accent: #FF5A36;
+    --accent-dim: #7A3320;
+    --moss: #8FAE8B;
+    --moss-dim: #435743;
+    --danger: #FF5A36;
+    --radius: 14px;
+    --serif: 'Fraunces', Georgia, serif;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #1A2417 0%, var(--bg) 55%, var(--bg-deep) 100%);
+    color:var(--paper);
+    font-family:var(--sans);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--accent); color:var(--bg-deep); }
+
+  .app{
+    max-width:920px;
+    margin:0 auto;
+    padding:28px 20px 60px;
+  }
+
+  /* ---------- HEADER ---------- */
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:22px;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  .brand{
+    font-family:var(--serif);
+    font-weight:600;
+    font-size:26px;
+    letter-spacing:0.5px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .brand .dot{
+    width:9px;height:9px;border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 10px 2px var(--accent-dim);
+  }
+  .tagline{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--paper-dim);
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+  }
+
+  /* ---------- UPLOAD ---------- */
+  .dropzone{
+    border:1.5px dashed var(--panel-hair);
+    border-radius:var(--radius);
+    background:var(--panel);
+    padding:40px 20px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .2s ease, background .2s ease;
+  }
+  .dropzone.drag{
+    border-color:var(--accent);
+    background:#20291D;
+  }
+  .dropzone h2{
+    font-family:var(--serif);
+    font-weight:500;
+    font-size:20px;
+    margin:0 0 6px;
+  }
+  .dropzone p{
+    margin:0;
+    color:var(--paper-dim);
+    font-size:13.5px;
+  }
+  .dropzone .pick{
+    display:inline-block;
+    margin-top:16px;
+    padding:9px 18px;
+    background:var(--accent);
+    color:#1A0D07;
+    font-weight:600;
+    font-size:13px;
+    border-radius:999px;
+    letter-spacing:.3px;
+  }
+  input[type=file]{ display:none; }
+
+  .load-status{
+    display:none;
+    align-items:center;
+    gap:12px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--moss);
+    margin-top:14px;
+  }
+  .load-status.show{ display:flex; }
+  .spinner{
+    width:14px;height:14px;
+    border-radius:50%;
+    border:2px solid var(--moss-dim);
+    border-top-color:var(--moss);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg);} }
+
+  .error-msg{
+    display:none;
+    margin-top:12px;
+    font-size:13px;
+    color:var(--accent);
+    font-family:var(--mono);
+  }
+  .error-msg.show{display:block;}
+
+  /* ---------- READER ---------- */
+  .reader{
+    display:none;
+    margin-top:26px;
+  }
+  .reader.show{ display:block; }
+
+  .book-meta{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--paper-dim);
+    margin-bottom:10px;
+    letter-spacing:.3px;
+  }
+  .book-meta .title{
+    color:var(--paper);
+    max-width:60%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .toast{
+    color:var(--moss);
+  }
+
+  /* ---- the aperture / viewfinder ---- */
+  .aperture{
+    position:relative;
+    background:linear-gradient(180deg, #171F14, #10160D);
+    border:1px solid var(--panel-hair);
+    border-radius:var(--radius);
+    height:clamp(200px, 32vw, 260px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+  }
+  .aperture::before, .aperture::after{
+    content:"";
+    position:absolute;
+    left:16px; right:16px;
+    height:1px;
+    background:linear-gradient(90deg, transparent, var(--panel-hair) 20%, var(--panel-hair) 80%, transparent);
+  }
+  .aperture::before{ top:22%; }
+  .aperture::after{ bottom:22%; }
+  .corner{
+    position:absolute;
+    width:16px; height:16px;
+    border:2px solid var(--moss-dim);
+    opacity:.7;
+  }
+  .corner.tl{ top:10px; left:10px; border-right:none; border-bottom:none; }
+  .corner.tr{ top:10px; right:10px; border-left:none; border-bottom:none; }
+  .corner.bl{ bottom:10px; left:10px; border-right:none; border-top:none; }
+  .corner.br{ bottom:10px; right:10px; border-left:none; border-top:none; }
+
+  .guide-tick{
+    position:absolute;
+    top:calc(50% - 34px);
+    width:1px; height:10px;
+    background:var(--accent-dim);
+    left:50%;
+  }
+  .guide-tick.bottom{ top:auto; bottom:calc(50% - 34px); }
+
+  .word-stage{
+    display:flex;
+    align-items:baseline;
+    width:100%;
+    padding:0 24px;
+    font-family:var(--serif);
+    font-weight:500;
+    font-size:clamp(28px, 6vw, 52px);
+    line-height:1;
+  }
+  .word-stage .pre{ flex:1; text-align:right; white-space:pre; }
+  .word-stage .post{ flex:1; text-align:left; white-space:pre; }
+  .word-stage .pivot{
+    flex:0 0 auto;
+    color:var(--accent);
+    text-shadow:0 0 18px var(--accent-dim);
+  }
+  .empty-word{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--paper-dim);
+    letter-spacing:.5px;
+  }
+
+  /* ---- progress ---- */
+  .progress-row{
+    margin-top:14px;
+  }
+  .progress-bar{
+    height:4px;
+    width:100%;
+    background:var(--panel-hair);
+    border-radius:2px;
+    overflow:hidden;
+    cursor:pointer;
+  }
+  .progress-fill{
+    height:100%;
+    width:0%;
+    background:var(--moss);
+  }
+  .progress-labels{
+    display:flex;
+    justify-content:space-between;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--paper-dim);
+    margin-top:6px;
+  }
+
+  /* ---- transport controls ---- */
+  .transport{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    margin-top:20px;
+  }
+  .btn-round{
+    width:44px;height:44px;
+    border-radius:50%;
+    background:var(--panel);
+    border:1px solid var(--panel-hair);
+    color:var(--paper);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    transition:transform .12s ease, border-color .12s ease;
+  }
+  .btn-round:hover{ border-color:var(--moss); }
+  .btn-round:active{ transform:scale(.92); }
+  .btn-round svg{ width:16px;height:16px; }
+  .btn-play{
+    width:60px;height:60px;
+    background:var(--accent);
+    border:none;
+  }
+  .btn-play svg{ width:20px;height:20px; fill:#1A0D07; }
+  .btn-play:hover{ filter:brightness(1.08); }
+
+  /* ---- settings panel ---- */
+  .settings{
+    margin-top:26px;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:16px;
+  }
+  @media (max-width:560px){
+    .settings{ grid-template-columns:1fr; }
+  }
+  .field{
+    background:var(--panel);
+    border:1px solid var(--panel-hair);
+    border-radius:12px;
+    padding:14px 16px;
+  }
+  .field-label{
+    display:flex;
+    justify-content:space-between;
+    font-family:var(--mono);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:1px;
+    color:var(--paper-dim);
+    margin-bottom:10px;
+  }
+  .field-label span.val{ color:var(--moss); }
+  input[type=range]{
+    width:100%;
+    accent-color:var(--accent);
+    height:4px;
+  }
+  .chunk-choices, .theme-choices{
+    display:flex;
+    gap:8px;
+  }
+  .chip{
+    flex:1;
+    text-align:center;
+    padding:8px 0;
+    border-radius:8px;
+    background:var(--bg-deep);
+    border:1px solid var(--panel-hair);
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--paper-dim);
+    cursor:pointer;
+  }
+  .chip.active{
+    border-color:var(--accent);
+    color:var(--accent);
+  }
+
+  .hint{
+    margin-top:20px;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--paper-dim);
+    text-align:center;
+    letter-spacing:.3px;
+  }
+  .hint kbd{
+    background:var(--panel);
+    border:1px solid var(--panel-hair);
+    border-radius:4px;
+    padding:1px 6px;
+    font-family:var(--mono);
+    color:var(--paper);
+  }
+
+  .newbook{
+    display:block;
+    margin:18px auto 0;
+    background:none;
+    border:1px solid var(--panel-hair);
+    color:var(--paper-dim);
+    font-family:var(--mono);
+    font-size:11.5px;
+    padding:8px 16px;
+    border-radius:999px;
+    cursor:pointer;
+  }
+  .newbook:hover{ color:var(--paper); border-color:var(--moss); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand"><span class="dot"></span>LECTOR</div>
+    <div class="tagline">Rapid Reading Aperture</div>
+  </header>
+
+  <div class="dropzone" id="dropzone">
+    <h2>Drop a PDF here</h2>
+    <p>Your book will appear one focused word at a time. Text-based PDFs work best — scanned images won't extract.</p>
+    <span class="pick">Choose a file</span>
+    <input type="file" id="fileInput" accept="application/pdf">
+    <div class="load-status" id="loadStatus">
+      <div class="spinner"></div>
+      <span id="loadStatusText">Reading…</span>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <div class="reader" id="reader">
+    <div class="book-meta">
+      <div class="title" id="bookTitle">—</div>
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <div class="aperture">
+      <div class="corner tl"></div><div class="corner tr"></div>
+      <div class="corner bl"></div><div class="corner br"></div>
+      <div class="guide-tick"></div>
+      <div class="guide-tick bottom"></div>
+      <div class="word-stage" id="wordStage">
+        <span class="empty-word">Press play to begin</span>
+      </div>
+    </div>
+
+    <div class="progress-row">
+      <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-labels">
+        <span id="wordCount">0 / 0 words</span>
+        <span id="timeLeft">0:00 remaining</span>
+      </div>
+    </div>
+
+    <div class="transport">
+      <div class="btn-round" id="btnBack" title="Back 10 words">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 19l-7-7 7-7M4 12h17"/></svg>
+      </div>
+      <div class="btn-round btn-play" id="btnPlay" title="Play / Pause">
+        <svg id="iconPlay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="iconPause" viewBox="0 0 24 24" style="display:none"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </div>
+      <div class="btn-round" id="btnFwd" title="Forward 10 words">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 5l7 7-7 7M20 12H3"/></svg>
+      </div>
+    </div>
+
+    <div class="settings">
+      <div class="field">
+        <div class="field-label">Speed <span class="val" id="wpmVal">400 wpm</span></div>
+        <input type="range" id="wpmSlider" min="100" max="900" step="10" value="400">
+      </div>
+      <div class="field">
+        <div class="field-label">Words per flash</div>
+        <div class="chunk-choices" id="chunkChoices">
+          <div class="chip active" data-chunk="1">1</div>
+          <div class="chip" data-chunk="2">2</div>
+          <div class="chip" data-chunk="3">3</div>
+        </div>
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <div class="field-label">Text size <span class="val" id="sizeVal">100%</span></div>
+        <input type="range" id="sizeSlider" min="70" max="160" step="5" value="100">
+      </div>
+    </div>
+
+    <div class="hint">
+      <kbd>space</kbd> play/pause &nbsp; <kbd>←</kbd><kbd>→</kbd> skip 10 words &nbsp; <kbd>↑</kbd><kbd>↓</kbd> speed
+    </div>
+
+    <button class="newbook" id="newBook">Upload a different book</button>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+// ---------- DOM refs ----------
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const loadStatus = document.getElementById('loadStatus');
+const loadStatusText = document.getElementById('loadStatusText');
+const errorMsg = document.getElementById('errorMsg');
+const reader = document.getElementById('reader');
+const bookTitle = document.getElementById('bookTitle');
+const toast = document.getElementById('toast');
+const wordStage = document.getElementById('wordStage');
+const progressBar = document.getElementById('progressBar');
+const progressFill = document.getElementById('progressFill');
+const wordCountEl = document.getElementById('wordCount');
+const timeLeftEl = document.getElementById('timeLeft');
+const btnPlay = document.getElementById('btnPlay');
+const iconPlay = document.getElementById('iconPlay');
+const iconPause = document.getElementById('iconPause');
+const btnBack = document.getElementById('btnBack');
+const btnFwd = document.getElementById('btnFwd');
+const wpmSlider = document.getElementById('wpmSlider');
+const wpmVal = document.getElementById('wpmVal');
+const chunkChoices = document.getElementById('chunkChoices');
+const sizeSlider = document.getElementById('sizeSlider');
+const sizeVal = document.getElementById('sizeVal');
+const newBookBtn = document.getElementById('newBook');
+
+// ---------- state ----------
+let tokens = [];       // all words, flat
+let chunks = [];        // grouped by chunkSize
+let chunkSize = 1;
+let idx = 0;
+let wpm = 400;
+let playing = false;
+let timer = null;
+let currentFileKey = null;
+
+// ---------- upload handling ----------
+['dragenter','dragover'].forEach(ev=>{
+  dropzone.addEventListener(ev, e=>{ e.preventDefault(); dropzone.classList.add('drag'); });
+});
+['dragleave','drop'].forEach(ev=>{
+  dropzone.addEventListener(ev, e=>{ e.preventDefault(); dropzone.classList.remove('drag'); });
+});
+dropzone.addEventListener('drop', e=>{
+  const f = e.dataTransfer.files[0];
+  if(f) handleFile(f);
+});
+dropzone.addEventListener('click', e=>{
+  if(e.target.tagName !== 'INPUT') fileInput.click();
+});
+fileInput.addEventListener('change', ()=>{
+  if(fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+newBookBtn.addEventListener('click', ()=>{
+  pause();
+  reader.classList.remove('show');
+  errorMsg.classList.remove('show');
+  fileInput.value = '';
+});
+
+async function handleFile(file){
+  if(file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')){
+    showError('That file doesn\'t look like a PDF. Please choose a .pdf file.');
+    return;
+  }
+  errorMsg.classList.remove('show');
+  loadStatus.classList.add('show');
+  loadStatusText.textContent = 'Opening PDF…';
+  try{
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    let text = '';
+    for(let i=1;i<=pdf.numPages;i++){
+      loadStatusText.textContent = `Reading page ${i} of ${pdf.numPages}…`;
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const strings = content.items.map(it=>it.str);
+      text += strings.join(' ') + '\n\n';
+    }
+    tokens = tokenize(text);
+    if(tokens.length === 0){
+      showError('No readable text found. This PDF may be scanned images rather than selectable text.');
+      loadStatus.classList.remove('show');
+      return;
+    }
+    loadStatus.classList.remove('show');
+    bookTitle.textContent = file.name.replace(/\.pdf$/i,'');
+    currentFileKey = 'lector:' + file.name + ':' + file.size;
+    idx = 0;
+    rebuildChunks();
+    maybeResume();
+    reader.classList.add('show');
+    renderCurrent();
+    reader.scrollIntoView({behavior:'smooth', block:'start'});
+  }catch(err){
+    console.error(err);
+    loadStatus.classList.remove('show');
+    showError('Couldn\'t read that file. Make sure it\'s a valid, unencrypted PDF.');
+  }
+}
+
+function showError(msg){
+  errorMsg.textContent = msg;
+  errorMsg.classList.add('show');
+}
+
+function tokenize(text){
+  return text.replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
+}
+
+function rebuildChunks(){
+  const ratio = chunks.length ? idx / chunks.length : 0;
+  chunks = [];
+  for(let i=0;i<tokens.length;i+=chunkSize){
+    chunks.push(tokens.slice(i, i+chunkSize).join(' '));
+  }
+  idx = Math.round(ratio * chunks.length);
+  updateProgress();
+}
+
+// ---------- resume via localStorage ----------
+function maybeResume(){
+  try{
+    const raw = localStorage.getItem(currentFileKey);
+    if(raw){
+      const saved = JSON.parse(raw);
+      if(saved.idx > 5 && saved.idx < chunks.length - 5){
+        idx = saved.idx;
+        if(saved.wpm) setWpm(saved.wpm);
+        showToast('Resumed from your last position');
+      }
+    }
+  }catch(e){ /* ignore */ }
+}
+function saveProgress(){
+  if(!currentFileKey) return;
+  try{
+    localStorage.setItem(currentFileKey, JSON.stringify({ idx, wpm }));
+  }catch(e){ /* storage full or unavailable — ignore */ }
+}
+function showToast(msg){
+  toast.textContent = msg;
+  setTimeout(()=>{ if(toast.textContent === msg) toast.textContent = ''; }, 3500);
+}
+
+// ---------- ORP rendering ----------
+function orpIndex(word){
+  const len = word.length;
+  if(len <= 1) return 0;
+  if(len <= 5) return 1;
+  if(len <= 9) return 2;
+  if(len <= 13) return 3;
+  return 4;
+}
+
+function renderChunk(chunk){
+  const idxOrp = orpIndex(chunk);
+  const pre = chunk.slice(0, idxOrp);
+  const pivot = chunk.slice(idxOrp, idxOrp+1) || '';
+  const post = chunk.slice(idxOrp+1);
+  wordStage.innerHTML =
+    `<span class="pre">${escapeHtml(pre)}</span>` +
+    `<span class="pivot">${escapeHtml(pivot)}</span>` +
+    `<span class="post">${escapeHtml(post)}</span>`;
+}
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderCurrent(){
+  if(chunks.length === 0) return;
+  if(idx >= chunks.length){
+    wordStage.innerHTML = '<span class="empty-word">End of book — nice work</span>';
+  }else{
+    renderChunk(chunks[idx]);
+  }
+  updateProgress();
+}
+
+// ---------- playback engine ----------
+function baseDelayMs(){
+  return 60000 / wpm;
+}
+function delayForChunk(chunk){
+  const wordsInChunk = chunk.split(' ').length;
+  let mult = 1;
+  const lastChar = chunk.slice(-1);
+  if('.!?'.includes(lastChar)) mult = 2.2;
+  else if(',;:—-'.includes(lastChar)) mult = 1.6;
+  if(chunk.length > 9) mult *= 1.1;
+  return wordsInChunk * baseDelayMs() * mult;
+}
+
+function play(){
+  if(playing || chunks.length === 0) return;
+  if(idx >= chunks.length) idx = 0;
+  playing = true;
+  iconPlay.style.display = 'none';
+  iconPause.style.display = 'block';
+  step();
+}
+function step(){
+  if(idx >= chunks.length){ finish(); return; }
+  renderChunk(chunks[idx]);
+  updateProgress();
+  const d = delayForChunk(chunks[idx]);
+  timer = setTimeout(()=>{
+    idx++;
+    if(playing) step();
+  }, d);
+}
+function pause(){
+  playing = false;
+  clearTimeout(timer);
+  iconPlay.style.display = 'block';
+  iconPause.style.display = 'none';
+  saveProgress();
+}
+function finish(){
+  playing = false;
+  iconPlay.style.display = 'block';
+  iconPause.style.display = 'none';
+  wordStage.innerHTML = '<span class="empty-word">End of book — nice work</span>';
+  saveProgress();
+}
+function togglePlay(){
+  if(playing) pause(); else play();
+}
+
+btnPlay.addEventListener('click', togglePlay);
+btnBack.addEventListener('click', ()=>{ jump(-10); });
+btnFwd.addEventListener('click', ()=>{ jump(10); });
+function jump(n){
+  idx = Math.max(0, Math.min(chunks.length - 1, idx + n));
+  renderCurrent();
+  saveProgress();
+}
+
+document.addEventListener('keydown', e=>{
+  if(!reader.classList.contains('show')) return;
+  if(e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+  else if(e.code === 'ArrowLeft'){ jump(-10); }
+  else if(e.code === 'ArrowRight'){ jump(10); }
+  else if(e.code === 'ArrowUp'){ setWpm(wpm + 25); }
+  else if(e.code === 'ArrowDown'){ setWpm(wpm - 25); }
+});
+
+// ---------- progress display ----------
+function updateProgress(){
+  const totalWords = tokens.length;
+  const wordsDone = Math.min(idx * chunkSize, totalWords);
+  const pct = chunks.length ? (idx / chunks.length) * 100 : 0;
+  progressFill.style.width = pct + '%';
+  wordCountEl.textContent = `${wordsDone.toLocaleString()} / ${totalWords.toLocaleString()} words`;
+  const remainingWords = totalWords - wordsDone;
+  const minutes = remainingWords / wpm;
+  timeLeftEl.textContent = formatTime(minutes) + ' remaining';
+}
+function formatTime(minutesFloat){
+  const totalSec = Math.max(0, Math.round(minutesFloat * 60));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${s.toString().padStart(2,'0')}`;
+}
+progressBar.addEventListener('click', e=>{
+  const rect = progressBar.getBoundingClientRect();
+  const ratio = (e.clientX - rect.left) / rect.width;
+  idx = Math.round(ratio * chunks.length);
+  renderCurrent();
+  saveProgress();
+});
+
+// ---------- settings ----------
+function setWpm(v){
+  wpm = Math.max(100, Math.min(900, Math.round(v/5)*5));
+  wpmSlider.value = wpm;
+  wpmVal.textContent = wpm + ' wpm';
+  updateProgress();
+  saveProgress();
+}
+wpmSlider.addEventListener('input', ()=> setWpm(+wpmSlider.value));
+
+chunkChoices.addEventListener('click', e=>{
+  const chip = e.target.closest('.chip');
+  if(!chip) return;
+  [...chunkChoices.children].forEach(c=>c.classList.remove('active'));
+  chip.classList.add('active');
+  chunkSize = +chip.dataset.chunk;
+  const wasPlaying = playing;
+  pause();
+  rebuildChunks();
+  renderCurrent();
+  if(wasPlaying) play();
+});
+
+sizeSlider.addEventListener('input', ()=>{
+  const pct = +sizeSlider.value;
+  sizeVal.textContent = pct + '%';
+  wordStage.style.fontSize = `clamp(${28*pct/100}px, ${6*pct/100}vw, ${52*pct/100}px)`;
+});
+
+// save progress periodically and on unload
+setInterval(()=>{ if(playing) saveProgress(); }, 5000);
+window.addEventListener('beforeunload', saveProgress);
+
+// ---------- PWA: register service worker for offline + installability ----------
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./sw.js').catch(err=>{
+      console.warn('Service worker registration failed:', err);
+    });
+  });
+}
+</script>
+</body>
+</html>
